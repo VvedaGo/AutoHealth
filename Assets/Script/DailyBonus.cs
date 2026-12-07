@@ -1,79 +1,48 @@
 using System;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 
-public class DailyBonus : MonoBehaviour
+public sealed class DailyBonus : MonoBehaviour
 {
+    private const string SaveKey = "AutoHealth.DailyReward.v1";
+    private const string DayFormat = "yyyy-MM-dd";
+
     [SerializeField] private TextMeshProUGUI _rewardCoin;
+    [SerializeField] private UIController _uiController;
 
-    private int[] сountDayInMonth = new []{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    private void Awake()
-    {
-        GetRewardCoin(GetNumberDay());
-    }
-    private int GetNumberDay()
-    {
-        int month = DateTime.Now.Month;
-        int day = DateTime.Now.Day;
-        int numberDay = 0;
+    private readonly SeasonalReward _reward = new SeasonalReward();
+    private DailyRewardLedger _ledger;
 
-        if (month == 12 || month <= 2)
+    private void Start()
+    {
+        _ledger = new DailyRewardLedger(DateTime.MinValue, 0);
+        string[] fields = PlayerPrefs.GetString(SaveKey, string.Empty).Split('|');
+        if (fields.Length == 2 && DateTime.TryParseExact(fields[0], DayFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out DateTime lastClaimDay) && long.TryParse(fields[1], NumberStyles.None,
+                CultureInfo.InvariantCulture, out long balance))
         {
-            numberDay= NumberDayInSeason(month, day, 1);
-        }
-        else if (month > 2 && month <= 5)
-        {
-            numberDay= NumberDayInSeason(month, day, 3);
-        }
-        else if (month > 5 && month <= 8)
-        {
-            numberDay= NumberDayInSeason(month, day, 6);
-        }
-        else if (month > 8 && month <= 11)
-        {
-            numberDay= NumberDayInSeason(month, day, 9);
+            _ledger = new DailyRewardLedger(lastClaimDay, balance);
         }
 
-        return numberDay;
-    }
-    private int NumberDayInSeason(int numberMonth, int numberDay, int numberFirstMonthSeason)
-    {
-        int numberDaySeason = 0;
-        while (numberMonth > numberFirstMonthSeason)
-        {
-            numberMonth--;
-            if (numberMonth == 0)
-            {
-                numberMonth = 12;
-            }
-            numberDaySeason += сountDayInMonth[numberMonth];
-        }
-        numberDaySeason += numberDay;
-        return numberDaySeason;
+        DateTime today = DateTime.Today;
+        if (_rewardCoin != null)
+            _rewardCoin.text = _reward.CoinsFor(today).ToString(CultureInfo.InvariantCulture);
+        if (_ledger.CanClaim(today) && _uiController != null)
+            _uiController.ShowDailyBonus();
     }
 
-    private void GetRewardCoin(int numberDay)
+    public void Claim()
     {
-      double countCoin=0;
-      switch (numberDay)
-       {
-           case 1:
-               countCoin = 2;
-               break;
-           case 2:
-               countCoin = 3;
-               break;
-           default:
-               double lastDay=2;
-               double beforeLastDay=3;
-               for(int i = 3; i < numberDay; i++)
-               {
-                   countCoin = Math.Round( lastDay * 0.6f+beforeLastDay);
-                   beforeLastDay = lastDay;
-                   lastDay = countCoin;
-               }
-               break;
-       }
-       _rewardCoin.text = countCoin.ToString();
+        DateTime today = DateTime.Today;
+        if (_ledger != null && _ledger.TryClaim(today, _reward.CoinsFor(today)))
+        {
+            string day = _ledger.LastClaimDay.ToString(DayFormat, CultureInfo.InvariantCulture);
+            PlayerPrefs.SetString(SaveKey, FormattableString.Invariant($"{day}|{_ledger.Balance}"));
+            PlayerPrefs.Save();
+        }
+
+        if (_uiController != null)
+            _uiController.CloseMenu();
     }
 }

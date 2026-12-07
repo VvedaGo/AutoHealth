@@ -1,95 +1,72 @@
-using System;
-using System.Collections;
+using System.Globalization;
 using UnityEngine;
 
-public class GameManager : MonoBehaviour
+public sealed class GameManager : MonoBehaviour
 {
+    private const long SecondsPerMinute = 60;
+    private const string FullLabel = "FULL";
+
     [SerializeField] private UIController _uiController;
     [SerializeField] private Health _health;
 
-    private Coroutine _timerHealth;
+    private void Start() => RefreshView();
 
-    private const int TIME_TO_NEW_HEALTH=20;
-    private int _leftTimeToNewHealth=20;
-    private void Start()
+    private void Update()
     {
-        _leftTimeToNewHealth = TIME_TO_NEW_HEALTH;
+        if (_health != null && _health.Tick())
+            RefreshView();
     }
+
     public void OpenMenu()
     {
-        _uiController.SelectMenu(currentView(_health.countHealth));
+        if (_health == null || _uiController == null)
+            return;
+        _health.Tick();
+        RefreshView();
+        _uiController.SelectMenu(CurrentView());
     }
+
     public void UseLife()
     {
-        _health.LoseHealth();
-        CheckNextHealth();
+        if (_health == null)
+            return;
+        _health.UseLife();
         OpenMenu();
     }
+
     public void RefillLife()
     {
-        while (_health.countHealth < _health.maxHealthCount)
-        {
-            _health.GetHealth();
-        }
-        StopCoroutine(_timerHealth);
-        _timerHealth = null;
-        CheckNextHealth();
+        if (_health == null)
+            return;
+        _health.Refill();
         OpenMenu();
     }
-   private UIController.ViewLives currentView(int amountHealth)
+
+    private void RefreshView()
     {
-        switch (amountHealth)
-        {
-            case 0:
-                return UIController.ViewLives.NoLives;
-                break;
-            case 5:
-                return UIController.ViewLives.Full;
-                break;
-            default:
-                return UIController.ViewLives.NotFull;
-                break;
-        }
+        if (_health == null || _uiController == null)
+            return;
+        long remaining = _health.SecondsUntilLife;
+        string timer = _health.Count == _health.Capacity
+            ? FullLabel
+            : FormattableStringForTimer(remaining);
+        _uiController.UpdateLifeText(_health.Count.ToString(CultureInfo.InvariantCulture), timer);
+        if (_uiController.IsLifeMenuOpen)
+            _uiController.SelectMenu(CurrentView());
     }
 
-    private void CheckNextHealth()
+    private string FormattableStringForTimer(long remaining)
     {
-       _uiController.UpdateCountHealth(_health.countHealth.ToString());
-        if (_health.countHealth == _health.maxHealthCount)
-        {
-            _uiController.UpdateTimerAmoung("FULL");
-        }
-        else
-        {
-            _timerHealth ??= StartCoroutine(TimerHealth());
-        }
-        if (_uiController.openMenu)
-        {
-            OpenMenu();
-        }
+        return string.Format(CultureInfo.InvariantCulture, "{0:00}:{1:00}",
+            remaining / SecondsPerMinute, remaining % SecondsPerMinute);
     }
 
-    private IEnumerator TimerHealth()
+    private UIController.ViewLives CurrentView()
     {
-        _leftTimeToNewHealth = TIME_TO_NEW_HEALTH;
-       for(int i = 0; i < TIME_TO_NEW_HEALTH; i++)
-       {
-           SetTime();
-           yield return new WaitForSecondsRealtime(1f);
-           _leftTimeToNewHealth--;
-       }
-       _health.GetHealth();
-       _timerHealth = null;
-       CheckNextHealth();
-   }
-
-    private void SetTime()
-    {
-        string minutes;
-        minutes = _leftTimeToNewHealth < 10 ? $"{_leftTimeToNewHealth / 60}0" : $"{_leftTimeToNewHealth / 60}";
-        string seconds;
-        seconds = _leftTimeToNewHealth < 10 ? $"0{_leftTimeToNewHealth % 60}" : $"{_leftTimeToNewHealth % 60}";
-        string time = $"{minutes}:{seconds}";
-        _uiController.UpdateTimerAmoung(time);
+        if (_health.Count == 0)
+            return UIController.ViewLives.NoLives;
+        return _health.Count == _health.Capacity
+            ? UIController.ViewLives.Full
+            : UIController.ViewLives.NotFull;
     }
 }
