@@ -519,6 +519,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _rewardCoin: {fileID: 74249580}
+  _uiController: {fileID: 2137991548}
 --- !u!1 &350272616
 GameObject:
   m_ObjectHideFlags: 0
@@ -2812,8 +2813,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7648f9888e2d60b4bb3058db75bb22f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealthCount: 5
-  countHealth: 5
+  _maxHealthCount: 5
+  _secondsPerLife: 20
 --- !u!1 &1174652013
 GameObject:
   m_ObjectHideFlags: 0
@@ -3870,9 +3871,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 2137991548}
-        m_TargetAssemblyTypeName: UIController, Assembly-CSharp
-        m_MethodName: CloseMenu
+      - m_Target: {fileID: 303886581}
+        m_TargetAssemblyTypeName: DailyBonus, Assembly-CSharp
+        m_MethodName: Claim
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -5135,4 +5136,3 @@ MonoBehaviour:
   _openPosition: {fileID: 450352777}
   _closePosition: {fileID: 1264150536}
   _backGround: {fileID: 976186533}
-  openMenu: 0
